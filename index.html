@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>댕댕맵 (DangDang Map) - 반려동물 산책 코스 공유 플랫폼</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet.js (Map Library) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts (Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#fdfbeb',
+                            100: '#fbf3c4',
+                            200: '#f7e585',
+                            300: '#f1d143',
+                            400: '#eab91c',
+                            500: '#d9a010',
+                            600: '#b97a0a',
+                            700: '#94580b',
+                            800: '#79450f',
+                            900: '#643812',
+                        },
+                        nature: {
+                            50: '#f4fbf7',
+                            100: '#e3f7ec',
+                            200: '#caf0da',
+                            300: '#a1e2bf',
+                            400: '#70cc9b',
+                            500: '#48b07a',
+                            600: '#359161',
+                            700: '#2c7450',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Map custom controls styling */
+        .leaflet-bar {
+            border: none !important;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1) !important;
+        }
+        .leaflet-bar a {
+            border-bottom: 1px solid #f1f5f9 !important;
+        }
+        /* Pulsing animation for active walk */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 0.4; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .pulse-paws {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-amber-50/30 text-slate-800 font-sans min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Navigation Header -->
+    <header class="bg-white border-b border-amber-100 shadow-sm sticky top-0 z-50 px-4 py-3 md:py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-brand-500 to-amber-400 text-white p-2.5 rounded-2xl shadow-md flex items-center justify-center">
+                    <i class="fa-solid fa-paw text-xl md:text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-black text-xl md:text-2xl text-amber-900 tracking-tight flex items-center gap-1.5">
+                        댕댕맵 <span class="text-xs bg-brand-100 text-brand-700 px-2.5 py-1 rounded-full font-bold">산책 공유</span>
+                    </h1>
+                    <p class="text-[10px] md:text-xs text-slate-500 font-medium">우리 집 댕댕이를 위한 맞춤형 산책로 탐색기</p>
+                </div>
+            </div>
+
+            <!-- Tab Buttons -->
+            <nav class="flex bg-slate-100 p-1 rounded-xl w-full md:w-auto overflow-x-auto">
+                <button onclick="switchTab('explore')" id="tab-explore" class="tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-brand-700 bg-white shadow-sm transition-all duration-200">
+                    <i class="fa-solid fa-compass"></i> 코스 탐색
+                </button>
+                <button onclick="switchTab('create')" id="tab-create" class="tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all duration-200">
+                    <i class="fa-solid fa-route"></i> 코스 만들기
+                </button>
+                <button onclick="switchTab('companion')" id="tab-companion" class="tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all duration-200">
+                    <i class="fa-solid fa-stopwatch-20"></i> 실시간 산책로거
+                </button>
+                <button onclick="switchTab('my-logs')" id="tab-my-logs" class="tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all duration-200">
+                    <i class="fa-solid fa-calendar-check"></i> 내 기록장
+                </button>
+            </nav>
+
+            <!-- Quick Profile / Simple Welcome -->
+            <div class="hidden lg:flex items-center gap-3 bg-brand-50 px-4 py-2 rounded-2xl border border-brand-100">
+                <div class="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center text-sm font-bold text-amber-800 shadow-inner">
+                    🐶
+                </div>
+                <div class="text-xs text-left">
+                    <p class="font-bold text-slate-700">산책 대장님</p>
+                    <p class="text-slate-400 font-medium">오늘도 즐거운 산책을!</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-2 md:px-4 py-4 flex flex-col lg:flex-row gap-4 h-[calc(100vh-130px)] md:h-[calc(100vh-80px)] min-h-[500px]">
+        
+        <!-- Left Side: Interactive Map Frame (Adapts sizes dynamically) -->
+        <div class="flex-1 bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden relative flex flex-col min-h-[300px] lg:h-full">
+            
+            <!-- Map Loading / Indicator Overlay -->
+            <div id="map-indicator" class="absolute top-4 left-4 z-[400] bg-white/90 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-100 flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="map-status-text">동작 대기 중</span>
+            </div>
+
+            <!-- Map View Container -->
+            <div id="map" class="w-full flex-1 z-10"></div>
+
+            <!-- Floating Quick Guide for Map Action -->
+            <div id="drawing-help" class="hidden absolute bottom-4 left-1/2 transform -translate-x-1/2 z-[400] bg-slate-900/90 backdrop-blur text-white px-5 py-2.5 rounded-full shadow-2xl text-xs flex items-center gap-3 text-center transition-all">
+                <i class="fa-solid fa-pen-nib text-brand-400 animate-bounce"></i>
+                <span>지도를 클릭하여 산책 경로 점들을 연결해주세요. 마커를 눌러 편의 마커도 찍을 수 있습니다.</span>
+            </div>
+        </div>
+
+        <!-- Right Side: Interaction Panel (Responsive Scrollable Container) -->
+        <div class="w-full lg:w-[450px] bg-white rounded-3xl border border-slate-100 shadow-xl flex flex-col overflow-hidden h-[500px] lg:h-full shrink-0">
+            
+            <!-- PANEL: Explore Tab -->
+            <div id="panel-explore" class="flex flex-col h-full">
+                <!-- Tab Head / Filter & Search bar -->
+                <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                    <h2 class="font-bold text-lg text-slate-800 mb-3 flex items-center justify-between">
+                        <span>인기 만점 산책 코스</span>
+                        <span class="text-xs font-normal text-slate-500">전국 댕댕이 추천 코스</span>
+                    </h2>
+                    
+                    <!-- Search Input -->
+                    <div class="relative mb-3">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400"></i>
+                        <input type="text" id="search-input" onkeyup="filterCourses()" placeholder="장소, 코스 이름, 해시태그 검색..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 shadow-inner">
+                    </div>
+
+                    <!-- Filter badges -->
+                    <div class="flex gap-1.5 overflow-x-auto pb-1">
+                        <button onclick="setFilterCategory('all')" class="filter-tag px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-brand-500 text-white shadow-sm transition-all">전체</button>
+                        <button onclick="setFilterCategory('park')" class="filter-tag px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">🌳 공원/숲길</button>
+                        <button onclick="setFilterCategory('river')" class="filter-tag px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">🌊 강변/호수</button>
+                        <button onclick="setFilterCategory('city')" class="filter-tag px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">🌆 도심/골목</button>
+                    </div>
+                </div>
+
+                <!-- Course List Dynamic Render -->
+                <div id="course-list-container" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+                    <!-- Cards will be populated dynamically -->
+                </div>
+            </div>
+
+            <!-- PANEL: Create Tab (Drawing Board) -->
+            <div id="panel-create" class="hidden flex flex-col h-full">
+                <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                    <h2 class="font-bold text-lg text-slate-800 flex items-center justify-between">
+                        <span>새로운 코스 등록</span>
+                        <span class="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md font-bold">작성 모드</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">지도를 직접 클릭해서 댕댕이 맞춤형 산책로를 완성해 보세요!</p>
+                </div>
+
+                <!-- Editor Form Content -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <!-- Title & Details -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">코스 이름 *</label>
+                        <input type="text" id="new-route-title" placeholder="예: 여의도 한강 댕댕 잔디밭 산책로" class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+                    </div>
+
+                    <!-- Category & Difficulty Selector -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">카테고리</label>
+                            <select id="new-route-category" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-400">
+                                <option value="park">🌳 공원/숲길</option>
+                                <option value="river">🌊 강변/호수</option>
+                                <option value="city">🌆 도심/골목</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">추천 견종</label>
+                            <select id="new-route-dogsize" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-400">
+                                <option value="all">🐾 모든 견종</option>
+                                <option value="small">🐶 소형견 특화</option>
+                                <option value="large">🐕 대형견 환영</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">코스 설명 *</label>
+                        <textarea id="new-route-desc" rows="3" placeholder="안전하고 쉴 곳이 많아요! 오토바이 진입 차단 구간이라서 안심하고 산책할 수 있습니다." class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 resize-none"></textarea>
+                    </div>
+
+                    <!-- Amenities marker placement toolbox -->
+                    <div class="bg-slate-50 border border-slate-150 p-3.5 rounded-2xl">
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">지형/편의시설 마커 추가</label>
+                        <p class="text-[11px] text-slate-500 mb-3">도구를 선택하고 지도상의 특정 지점을 클릭하면 해당 아이콘 마커가 생성됩니다.</p>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="setMarkerTool('trash')" id="tool-trash" class="tool-btn flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:border-amber-400 transition-all">
+                                🗑️ 배변 봉투함
+                            </button>
+                            <button type="button" onclick="setMarkerTool('water')" id="tool-water" class="tool-btn flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:border-amber-400 transition-all">
+                                💧 음수대
+                            </button>
+                            <button type="button" onclick="setMarkerTool('cafe')" id="tool-cafe" class="tool-btn flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:border-amber-400 transition-all">
+                                ☕ 애견 동반 카페
+                            </button>
+                            <button type="button" onclick="setMarkerTool('warning')" id="tool-warning" class="tool-btn flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:border-amber-400 transition-all">
+                                ⚠️ 주의 (뱀/진드기)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Drawing Tool Management -->
+                    <div class="bg-amber-50/50 border border-amber-100 p-3.5 rounded-2xl space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-bold text-amber-800">코스 경로 그리기 도구</span>
+                            <span id="route-point-count" class="text-[11px] bg-amber-200 text-amber-900 font-black px-2 py-0.5 rounded-full">지점: 0개</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="clearDrawnRoute()" class="flex-1 py-1.5 border border-slate-200 bg-white rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-rotate-right"></i> 전체 지우기
+                            </button>
+                            <button type="button" onclick="undoLastPoint()" class="flex-1 py-1.5 border border-slate-200 bg-white rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-arrow-left-long"></i> 뒤로가기
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer / Action bar -->
+                <div class="p-4 border-t border-slate-100 bg-white">
+                    <button type="button" onclick="saveNewRoute()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-square-plus"></i> 이 코스 무료로 등록하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANEL: Real-time Walk Mode -->
+            <div id="panel-companion" class="hidden flex flex-col h-full bg-slate-50/20">
+                <div class="p-4 border-b border-slate-100 bg-white">
+                    <h2 class="font-bold text-lg text-slate-800 flex items-center justify-between">
+                        <span>실시간 산책로거</span>
+                        <span class="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-md font-bold animate-pulse">LIVE TRACKING</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">우리 댕댕이와의 멋진 산책 여정을 실시간 수치로 기록합니다.</p>
+                </div>
+
+                <!-- Live Walk Status Layout -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                    <!-- Timer & Distance dashboard -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-gradient-to-tr from-brand-500 to-amber-400 text-white p-4 rounded-2xl shadow-md text-center">
+                            <span class="text-xs font-semibold text-white/80 block">산책 진행 시간</span>
+                            <span id="companion-time" class="text-2xl font-black block tracking-widest my-1">00:00:00</span>
+                            <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full inline-block">댕댕이 신나는 중 🐾</span>
+                        </div>
+                        <div class="bg-gradient-to-tr from-teal-600 to-emerald-400 text-white p-4 rounded-2xl shadow-md text-center">
+                            <span class="text-xs font-semibold text-white/80 block">이동한 거리</span>
+                            <span id="companion-distance" class="text-2xl font-black block tracking-tight my-1">0.00 km</span>
+                            <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full inline-block">열량: <span id="companion-calories">0</span>kcal 소모</span>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Logging (Poop / Pee / Sniff) -->
+                    <div class="bg-white border border-slate-100 p-4 rounded-2xl shadow-sm space-y-3">
+                        <span class="text-xs font-bold text-slate-700 uppercase tracking-wider block">실시간 흔적 및 기록 남기기</span>
+                        <p class="text-[11px] text-slate-500">산책을 시작한 후, 댕댕이가 흔적을 남긴 자리에 버튼을 누르면 지도상에 발자국 흔적이 즉시 찍힙니다.</p>
+                        
+                        <div class="grid grid-cols-3 gap-2 pt-1">
+                            <button id="btn-trace-pee" onclick="logTrace('pee')" disabled class="flex flex-col items-center justify-center p-2.5 border border-slate-100 rounded-xl hover:border-amber-300 bg-slate-50/50 hover:bg-amber-50 text-slate-400 font-bold transition-all disabled:opacity-50 disabled:pointer-events-none">
+                                <span class="text-xl mb-1">💦</span>
+                                <span class="text-[11px] text-slate-700">마킹 (소변)</span>
+                            </button>
+                            <button id="btn-trace-poop" onclick="logTrace('poop')" disabled class="flex flex-col items-center justify-center p-2.5 border border-slate-100 rounded-xl hover:border-amber-300 bg-slate-50/50 hover:bg-amber-50 text-slate-400 font-bold transition-all disabled:opacity-50 disabled:pointer-events-none">
+                                <span class="text-xl mb-1">💩</span>
+                                <span class="text-[11px] text-slate-700">배변 (대변)</span>
+                            </button>
+                            <button id="btn-trace-sniff" onclick="logTrace('sniff')" disabled class="flex flex-col items-center justify-center p-2.5 border border-slate-100 rounded-xl hover:border-amber-300 bg-slate-50/50 hover:bg-amber-50 text-slate-400 font-bold transition-all disabled:opacity-50 disabled:pointer-events-none">
+                                <span class="text-xl mb-1">👃</span>
+                                <span class="text-[11px] text-slate-700">킁킁 냄새</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Simulation Options -->
+                    <div id="sim-control-box" class="hidden bg-slate-100 p-3.5 rounded-2xl border border-slate-200 space-y-2">
+                        <span class="text-xs font-bold text-slate-700 block">🚶 가상 산책 시뮬레이터 (경로 이동하기)</span>
+                        <p class="text-[10px] text-slate-500">웹 환경에서 산책을 원활히 테스트하도록 임의의 속도로 경로를 이동하는 시뮬레이션입니다.</p>
+                        <div class="flex gap-2">
+                            <button onclick="startSimulateMovement()" id="btn-sim-move" class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-play"></i> 시뮬레이션 이동 시작
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Start / Stop Controls -->
+                <div class="p-4 border-t border-slate-100 bg-white flex gap-3">
+                    <button id="btn-walk-start" onclick="startWalkSession()" class="flex-1 bg-brand-500 hover:bg-brand-600 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play"></i> 산책 시작하기
+                    </button>
+                    <button id="btn-walk-stop" onclick="stopWalkSession()" disabled class="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none">
+                        <i class="fa-solid fa-stop"></i> 산책 끝내기
+                    </button>
+                </div>
+            </div>
+
+            <!-- PANEL: My Logs Tab -->
+            <div id="panel-my-logs" class="hidden flex flex-col h-full bg-slate-50/30">
+                <div class="p-4 border-b border-slate-100 bg-white">
+                    <h2 class="font-bold text-lg text-slate-800">내 산책 일기 및 기록</h2>
+                    <p class="text-xs text-slate-500 mt-1">이때까지 함께한 댕댕이와의 발자취입니다.</p>
+                </div>
+
+                <div id="my-logs-container" class="flex-1 overflow-y-auto p-4 space-y-3.5">
+                    <!-- Dynamic Log items go here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Detail view slide-over panel for selected Course -->
+    <div id="course-detail-modal" class="hidden fixed inset-0 z-[500] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-200">
+            <!-- Modal Head -->
+            <div class="p-4 md:p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span id="detail-category" class="bg-brand-100 text-brand-800 text-xs px-2.5 py-1 rounded-full font-bold">🌳 공원/숲길</span>
+                    <span id="detail-dogsize" class="bg-slate-100 text-slate-700 text-xs px-2.5 py-1 rounded-full font-semibold">모든견종 가능</span>
+                </div>
+                <button onclick="closeCourseDetail()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-full hover:bg-slate-100 transition-all">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+                <div>
+                    <h3 id="detail-title" class="text-xl md:text-2xl font-black text-slate-800 mb-2">올림픽공원 잔디 광장길</h3>
+                    <p id="detail-desc" class="text-slate-600 text-sm leading-relaxed">잔디밭이 넓고 줄을 매고 뛰어놀기 최고의 여건입니다. 주차 공간이 우수하지만, 주말 오후엔 사람이 다소 몰립니다.</p>
+                </div>
+
+                <!-- Stats card Grid -->
+                <div class="grid grid-cols-3 gap-2 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
+                    <div>
+                        <span class="text-[10px] font-semibold text-slate-400 uppercase block">추천 소요시간</span>
+                        <span id="detail-time" class="text-sm font-bold text-slate-700">약 45분</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-slate-400 uppercase block">총 코스 거리</span>
+                        <span id="detail-dist" class="text-sm font-bold text-slate-700">2.1 km</span>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-semibold text-slate-400 uppercase block">평균 별점</span>
+                        <span id="detail-stars" class="text-sm font-bold text-brand-600 flex items-center justify-center gap-1">★ 4.8</span>
+                    </div>
+                </div>
+
+                <!-- Reviews section -->
+                <div class="space-y-3">
+                    <h4 class="font-bold text-sm text-slate-700 flex items-center gap-1.5">
+                        <i class="fa-regular fa-comment-dots text-brand-500"></i> 이웃 댕댕이들의 생생 후기
+                    </h4>
+                    
+                    <!-- Review Input and Star rating picker -->
+                    <div class="bg-amber-50/50 border border-amber-100 p-3.5 rounded-2xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-semibold text-slate-600">나의 후기 남기기</span>
+                            <div class="flex gap-1">
+                                <button onclick="setReviewStars(1)" class="star-btn text-amber-400"><i class="fa-solid fa-star"></i></button>
+                                <button onclick="setReviewStars(2)" class="star-btn text-amber-400"><i class="fa-solid fa-star"></i></button>
+                                <button onclick="setReviewStars(3)" class="star-btn text-amber-400"><i class="fa-solid fa-star"></i></button>
+                                <button onclick="setReviewStars(4)" class="star-btn text-amber-400"><i class="fa-solid fa-star"></i></button>
+                                <button onclick="setReviewStars(5)" class="star-btn text-amber-400"><i class="fa-solid fa-star"></i></button>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="review-comment" placeholder="후기 메시지를 입력하세요 (예: 한적해서 좋아요!)" class="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-1 focus:ring-brand-400">
+                            <button onclick="submitReview()" class="bg-brand-500 hover:bg-brand-600 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-md transition-all">등록</button>
+                        </div>
+                    </div>
+
+                    <!-- Rendered Comments list -->
+                    <div id="detail-reviews-list" class="space-y-2.5 max-h-[160px] overflow-y-auto pr-1">
+                        <!-- Dynamic Comments -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex gap-3">
+                <button onclick="startWalkingThisCourse()" class="flex-1 bg-brand-500 hover:bg-brand-600 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-shoe-prints"></i> 이 코스로 바로 산책가기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Notification Toast -->
+    <div id="toast" class="hidden fixed bottom-6 right-6 z-[600] bg-slate-900/95 backdrop-blur text-white px-5 py-3 rounded-2xl shadow-2xl text-xs md:text-sm flex items-center gap-3 max-w-sm border border-slate-800 animate-bounce">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-brand-400"></i>
+        <span id="toast-message">알림 메시지</span>
+    </div>
+
+    <!-- Script Logic Implementation -->
+    <script>
+        // --- Core Platform Variables ---
+        let map;
+        let selectedRoute = null;
+        let currentTab = 'explore';
+        let filterCategory = 'all';
+        let reviewStarRating = 5;
+
+        // --- Creator Module State ---
+        let isDrawing = false;
+        let drawnPoints = []; // Array of Leaflet LatLng objects
+        let addedAmenities = []; // Array of custom markers
+        let activeMarkerTool = null; // 'trash', 'water', 'cafe', 'warning'
+        let drawingPolyline = null;
+
+        // --- Companion Logger Module State ---
+        let walkTimerInterval = null;
+        let walkSeconds = 0;
+        let walkDistance = 0; // In km
+        let walkCalories = 0;
+        let liveWalkPolyline = null;
+        let activeCompanionRoute = null;
+        let isSimulating = false;
+        let simulationStep = 0;
+        let liveWalkPoints = [];
+        let simulationInterval = null;
+        let loggedTraces = []; // {lat, lng, type}
+
+        // --- Mock Databases ---
+        const initialRoutes = [
+            {
+                id: 'course-1',
+                title: '여의도 한강공원 바람길 산책로',
+                desc: '넓은 시야와 시원한 강바람을 맞으며 산책할 수 있는 인기 댕댕 산책로입니다. 곳곳에 넓은 잔디밭이 있어 잠깐 휴식을 취하기도 좋습니다.',
+                category: 'river',
+                dogsize: 'all',
+                distance: 2.3,
+                duration: 45,
+                rating: 4.8,
+                points: [
+                    [37.5284, 126.9320],
+                    [37.5268, 126.9312],
+                    [37.5255, 126.9335],
+                    [37.5270, 126.9348],
+                    [37.5284, 126.9320]
+                ],
+                amenities: [
+                    { lat: 37.5268, lng: 126.9312, type: 'trash', note: '화장실 앞 배변수거함' },
+                    { lat: 37.5255, lng: 126.9335, type: 'water', note: '어린이 광장 음수대' },
+                    { lat: 37.5270, lng: 126.9348, type: 'cafe', note: '도보 3분 애견 동반 카페 다솜' }
+                ],
+                reviews: [
+                    { author: '밀크누나', stars: 5, comment: '길이 넓고 깨끗해요! 평일 오전에는 정말 전세 낸 것처럼 고즈넉하게 걸을 수 있어요.' },
+                    { author: '코코엄마', stars: 4, comment: '그늘막이 부족해서 선글라스나 양산 필수! 댕댕이들이 수영하고 싶어 하니 목줄 조절은 필수!' }
+                ]
+            },
+            {
+                id: 'course-2',
+                title: '서울숲 숲길 피톤치드 코스',
+                desc: '도심 속 울창한 숲속 분위기를 물씬 낼 수 있는 코스입니다. 흙길이 많아서 댕댕이 관절 및 발바닥 건강에 아주 좋습니다.',
+                category: 'park',
+                dogsize: 'small',
+                distance: 1.5,
+                duration: 30,
+                rating: 4.9,
+                points: [
+                    [37.5443, 127.0375],
+                    [37.5428, 127.0360],
+                    [37.5415, 127.0380],
+                    [37.5430, 127.0395],
+                    [37.5443, 127.0375]
+                ],
+                amenities: [
+                    { lat: 37.5428, lng: 127.0360, type: 'warning', note: '진드기 출몰 주의 지역' },
+                    { lat: 37.5415, lng: 127.0380, type: 'trash', note: '가족마당 앞 수거함' }
+                ],
+                reviews: [
+                    { author: '초코엄마', stars: 5, comment: '해충 방지 스프레이 꼭 뿌리고 오세요! 흙냄새 많이 맡아서 애가 떡실신했네요 ㅎㅎ.' }
+                ]
+            },
+            {
+                id: 'course-3',
+                title: '연남동 경의선 숲길 도심 산책로',
+                desc: '도심에 감성을 끼얹은 산책로입니다. 예쁜 소품샵과 애견 동반 식당들이 밀집해 있어 산책 전후로 이색 데이트를 하기에 최적입니다.',
+                category: 'city',
+                dogsize: 'large',
+                distance: 1.8,
+                duration: 35,
+                rating: 4.5,
+                points: [
+                    [37.5595, 126.9242],
+                    [37.5615, 126.9228],
+                    [37.5630, 126.9210],
+                    [37.5620, 126.9200]
+                ],
+                amenities: [
+                    { lat: 37.5615, lng: 126.9228, type: 'cafe', note: '연남 어질리티 카페 도기' }
+                ],
+                reviews: [
+                    { author: '리트리버파파', stars: 4, comment: '사람과 자전거가 종종 교차해서 대형견들은 주의 깊게 핸들링해야 합니다. 그래도 엄청 좋아하네요!' }
+                ]
+            }
+        ];
+
+        let routes = [...initialRoutes];
+        let myLogs = [
+            {
+                date: '2026-05-28',
+                courseName: '서울숲 숲길 피톤치드 코스',
+                duration: '32분 45초',
+                distance: '1.62 km',
+                calories: 120,
+                peeps: 2,
+                poops: 1
+            }
+        ];
+
+        // Custom Map Icons
+        const icons = {
+            paws: '🐾',
+            trash: '🗑️',
+            water: '💧',
+            cafe: '☕',
+            warning: '⚠️',
+            start: '🚩',
+            pee: '💦',
+            poop: '💩',
+            sniff: '👃'
+        };
+
+        // --- STREAMING_CHUNK: Initializing Leaflet map & Setup components ---
+        window.onload = function() {
+            initMap();
+            renderCourses();
+            renderMyLogs();
+            showToast('댕댕맵에 오신 것을 환영합니다! 🐕');
+        };
+
+        function initMap() {
+            // Center map around Seoul by default
+            const initialLocation = [37.5443, 127.0375]; // Seoul Forest Center
+            map = L.map('map', {
+                zoomControl: true,
+                center: initialLocation,
+                zoom: 15
+            });
+
+            // Clean CartoDB Positron Map Tiles
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+            }).addTo(map);
+
+            // Register global map click interactions (used for drawing or placement)
+            map.on('click', handleMapClick);
+            
+            // Render existing routes on the map as initial states
+            drawAllRoutesOnMap();
+        }
+
+        // --- STREAMING_CHUNK: Multi-tab Switcher and Leaflet Invalidation logic ---
+        function switchTab(tabId) {
+            currentTab = tabId;
+            
+            // Update Active tab styling
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = "tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition-all duration-200";
+            });
+            const activeTabBtn = document.getElementById(`tab-${tabId}`);
+            if (activeTabBtn) {
+                activeTabBtn.className = "tab-btn flex-1 md:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-brand-700 bg-white shadow-sm transition-all duration-200";
+            }
+
+            // Show/Hide Panels
+            document.getElementById('panel-explore').classList.add('hidden');
+            document.getElementById('panel-create').classList.add('hidden');
+            document.getElementById('panel-companion').classList.add('hidden');
+            document.getElementById('panel-my-logs').classList.add('hidden');
+
+            document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+
+            // Toggle Map Helpers based on modes
+            const indicator = document.getElementById('map-indicator');
+            const statusText = document.getElementById('map-status-text');
+            const helper = document.getElementById('drawing-help');
+
+            if (tabId === 'create') {
+                isDrawing = true;
+                indicator.className = "absolute top-4 left-4 z-[400] bg-emerald-50 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-emerald-100 flex items-center gap-2 text-xs font-semibold text-emerald-800";
+                statusText.innerText = '코스 그리기 활성화';
+                helper.classList.remove('hidden');
+                resetDrawingState();
+                showToast('지도를 눌러 새로운 산책로 좌표를 등록하세요.');
+            } else if (tabId === 'companion') {
+                isDrawing = false;
+                indicator.className = "absolute top-4 left-4 z-[400] bg-rose-50 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-rose-100 flex items-center gap-2 text-xs font-semibold text-rose-800";
+                statusText.innerText = '실시간 트래킹 모드';
+                helper.classList.add('hidden');
+                document.getElementById('sim-control-box').classList.add('hidden');
+                showToast('산책 시작 버튼을 눌러 산책로 기록을 측정해보세요!');
+            } else {
+                isDrawing = false;
+                indicator.className = "absolute top-4 left-4 z-[400] bg-white/90 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-100 flex items-center gap-2 text-xs font-semibold text-slate-700";
+                statusText.innerText = '동작 대기 중';
+                helper.classList.add('hidden');
+                clearTemporaryLayers();
+                drawAllRoutesOnMap();
+            }
+
+            // Invalidate Leaflet map size to prevent gray boxes due to display flex resizing
+            setTimeout(() => {
+                map.invalidateSize();
+            }, 100);
+        }
+
+        // --- STREAMING_CHUNK: Rendering Course lists dynamically ---
+        function renderCourses() {
+            const container = document.getElementById('course-list-container');
+            container.innerHTML = '';
+
+            const filtered = routes.filter(r => {
+                const matchesCategory = filterCategory === 'all' || r.category === filterCategory;
+                const keyword = document.getElementById('search-input').value.toLowerCase();
+                const matchesKeyword = r.title.toLowerCase().includes(keyword) || r.desc.toLowerCase().includes(keyword);
+                return matchesCategory && matchesKeyword;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400">
+                        <i class="fa-solid fa-face-sad-tear text-3xl mb-2"></i>
+                        <p class="text-sm">검색 필터에 부합하는 코스가 없습니다.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(route => {
+                let categoryText = '';
+                let catClass = '';
+                switch(route.category) {
+                    case 'park': categoryText = '🌳 공원/숲길'; catClass = 'bg-nature-100 text-nature-700'; break;
+                    case 'river': categoryText = '🌊 강변/호수'; catClass = 'bg-sky-100 text-sky-700'; break;
+                    case 'city': categoryText = '🌆 도심/골목'; catClass = 'bg-amber-100 text-amber-700'; break;
+                }
+
+                let dogClass = 'bg-slate-100 text-slate-700';
+                let dogText = '모든견종 가능';
+                if (route.dogsize === 'small') { dogText = '소형견 추천'; dogClass='bg-pink-100 text-pink-700'; }
+                else if (route.dogsize === 'large') { dogText = '대형견 환영'; dogClass='bg-violet-100 text-violet-700'; }
+
+                const card = document.createElement('div');
+                card.className = "bg-white border border-slate-150 p-4 rounded-2xl hover:border-brand-300 hover:shadow-md cursor-pointer transition-all space-y-3";
+                card.onclick = () => openCourseDetail(route.id);
+                card.innerHTML = `
+                    <div class="flex justify-between items-start gap-2">
+                        <h3 class="font-bold text-slate-800 text-sm md:text-base leading-tight hover:text-brand-600 transition-colors">${route.title}</h3>
+                        <span class="text-brand-600 font-extrabold text-xs flex items-center gap-0.5 whitespace-nowrap">★ ${route.rating}</span>
+                    </div>
+                    <p class="text-slate-500 text-xs line-clamp-2">${route.desc}</p>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        <span class="${catClass} text-[10px] px-2 py-0.5 rounded-full font-bold">${categoryText}</span>
+                        <span class="${dogClass} text-[10px] px-2 py-0.5 rounded-full font-bold">${dogText}</span>
+                        <span class="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded-full font-bold"><i class="fa-solid fa-person-walking mr-0.5"></i> ${route.distance} km</span>
+                        <span class="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded-full font-bold"><i class="fa-regular fa-clock mr-0.5"></i> ${route.duration} 분</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function setFilterCategory(cat) {
+            filterCategory = cat;
+            document.querySelectorAll('.filter-tag').forEach(btn => {
+                btn.className = "filter-tag px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all";
+            });
+            event.target.className = "filter-tag px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap bg-brand-500 text-white shadow-sm transition-all";
+            renderCourses();
+        }
+
+        function filterCourses() {
+            renderCourses();
+        }
+
+        // --- STREAMING_CHUNK: Drawing routes and Custom Markers on Map ---
+        let mapLayers = [];
+
+        function clearMapLayers() {
+            mapLayers.forEach(layer => map.removeLayer(layer));
+            mapLayers = [];
+        }
+
+        function drawAllRoutesOnMap() {
+            clearMapLayers();
+
+            routes.forEach(route => {
+                // Determine color
+                let routeColor = '#48b07a'; // Green nature
+                if (route.category === 'river') routeColor = '#0284c7'; // Blue sky
+                if (route.category === 'city') routeColor = '#d9a010'; // Amber
+
+                const polyline = L.polyline(route.points, {
+                    color: routeColor,
+                    weight: 6,
+                    opacity: 0.7,
+                    lineJoin: 'round'
+                }).addTo(map);
+
+                // Quick Tooltip on Hover
+                polyline.bindTooltip(`<div class='font-bold text-xs p-1'>${route.title}</div>`, {
+                    permanent: false,
+                    sticky: true
+                });
+
+                // Open course detail on clicking map line
+                polyline.on('click', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    openCourseDetail(route.id);
+                });
+
+                mapLayers.push(polyline);
+
+                // Add start marker
+                if (route.points.length > 0) {
+                    const startIcon = L.divIcon({
+                        html: `<div class="bg-white border-2 border-brand-500 rounded-full w-6 h-6 flex items-center justify-center shadow-lg text-xs font-bold">${icons.start}</div>`,
+                        className: 'custom-div-icon',
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    });
+                    const startMarker = L.marker(route.points[0], { icon: startIcon }).addTo(map);
+                    startMarker.on('click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        openCourseDetail(route.id);
+                    });
+                    mapLayers.push(startMarker);
+                }
+
+                // Add route amenities
+                route.amenities.forEach(amenity => {
+                    let amenityEmoji = icons[amenity.type] || '📍';
+                    const amenityIcon = L.divIcon({
+                        html: `<div class="bg-white rounded-xl border border-slate-100 w-7 h-7 flex items-center justify-center shadow-md text-sm">${amenityEmoji}</div>`,
+                        className: 'custom-div-icon',
+                        iconSize: [28, 28],
+                        iconAnchor: [14, 14]
+                    });
+                    const marker = L.marker([amenity.lat, amenity.lng], { icon: amenityIcon }).addTo(map);
+                    marker.bindPopup(`<div class="p-1 font-semibold text-xs text-slate-800">${amenity.note || '편의시설'}</div>`);
+                    mapLayers.push(marker);
+                });
+            });
+        }
+
+        // --- STREAMING_CHUNK: Handlers for drawing new custom routes ---
+        function handleMapClick(e) {
+            const latlng = e.latlng;
+
+            if (currentTab === 'create' && isDrawing) {
+                if (activeMarkerTool) {
+                    // Place an amenity marker at this exact location
+                    placeAmenityMarker(latlng);
+                } else {
+                    // Draw Course Path Waypoints
+                    drawnPoints.push(latlng);
+                    updateDrawingOnMap();
+                }
+            }
+        }
+
+        function setMarkerTool(toolType) {
+            // Toggle marker tool
+            if (activeMarkerTool === toolType) {
+                activeMarkerTool = null;
+                showToast('다시 노선 그리기 모드로 전환되었습니다.');
+            } else {
+                activeMarkerTool = toolType;
+                showToast(`마커 도구 [${icons[toolType]} ${getToolLabel(toolType)}] 활성화. 지도 위를 클릭해 배치하세요.`);
+            }
+
+            // Update UI Button states
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.className = "tool-btn flex items-center justify-center gap-1.5 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:border-amber-400 transition-all";
+            });
+
+            if (activeMarkerTool) {
+                const activeBtn = document.getElementById(`tool-${toolType}`);
+                if (activeBtn) {
+                    activeBtn.className = "tool-btn flex items-center justify-center gap-1.5 py-2 border-2 border-brand-500 bg-brand-50 rounded-xl text-xs font-black text-brand-900 shadow-sm transition-all";
+                }
+            }
+        }
+
+        function getToolLabel(tool) {
+            switch(tool) {
+                case 'trash': return '배변 봉투함';
+                case 'water': return '음수대';
+                case 'cafe': return '동반 카페';
+                case 'warning': return '주의지역';
+                default: return '';
+            }
+        }
+
+        let tempLayers = [];
+        function clearTemporaryLayers() {
+            tempLayers.forEach(l => map.removeLayer(l));
+            tempLayers = [];
+        }
+
+        function updateDrawingOnMap() {
+            clearTemporaryLayers();
+
+            if (drawnPoints.length > 0) {
+                // Redraw line
+                drawingPolyline = L.polyline(drawnPoints, {
+                    color: '#f1d143',
+                    weight: 5,
+                    dashArray: '5, 10',
+                    lineJoin: 'round'
+                }).addTo(map);
+                tempLayers.push(drawingPolyline);
+
+                // Draw dots
+                drawnPoints.forEach((point, idx) => {
+                    const htmlContent = idx === 0 
+                        ? `<div class="bg-brand-500 text-white border-2 border-white rounded-full w-5 h-5 flex items-center justify-center text-[10px] font-bold shadow-lg">${icons.start}</div>`
+                        : `<div class="bg-amber-400 border-2 border-white rounded-full w-3.5 h-3.5 shadow-md"></div>`;
+                    
+                    const dotIcon = L.divIcon({
+                        html: htmlContent,
+                        className: 'custom-div-icon',
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    });
+                    const marker = L.marker(point, { icon: dotIcon }).addTo(map);
+                    tempLayers.push(marker);
+                });
+            }
+
+            // Draw placed amenities
+            addedAmenities.forEach(am => {
+                const emoji = icons[am.type] || '📍';
+                const markerIcon = L.divIcon({
+                    html: `<div class="bg-white rounded-xl border-2 border-brand-400 w-7 h-7 flex items-center justify-center shadow-md text-sm">${emoji}</div>`,
+                    className: 'custom-div-icon',
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+                const marker = L.marker([am.lat, am.lng], { icon: markerIcon }).addTo(map);
+                tempLayers.push(marker);
+            });
+
+            // Update Point counter
+            document.getElementById('route-point-count').innerText = `지점: ${drawnPoints.length}개`;
+        }
+
+        function placeAmenityMarker(latlng) {
+            let notePrompt = prompt("편의시설 또는 위험지점에 대한 간략한 정보를 남겨주세요:", "");
+            if (notePrompt === null) return; // cancelled
+
+            addedAmenities.push({
+                lat: latlng.lat,
+                lng: latlng.lng,
+                type: activeMarkerTool,
+                note: notePrompt.trim() || getToolLabel(activeMarkerTool)
+            });
+
+            showToast(`${getToolLabel(activeMarkerTool)} 아이콘이 산책로에 추가되었습니다.`);
+            setMarkerTool(null); // Return to default path drawer
+            updateDrawingOnMap();
+        }
+
+        function clearDrawnRoute() {
+            drawnPoints = [];
+            addedAmenities = [];
+            updateDrawingOnMap();
+            showToast('경로가 초기화되었습니다.');
+        }
+
+        function undoLastPoint() {
+            if (drawnPoints.length > 0) {
+                drawnPoints.pop();
+                updateDrawingOnMap();
+                showToast('마지막 지점이 취소되었습니다.');
+            }
+        }
+
+        function resetDrawingState() {
+            drawnPoints = [];
+            addedAmenities = [];
+            activeMarkerTool = null;
+            clearTemporaryLayers();
+            document.getElementById('new-route-title').value = '';
+            document.getElementById('new-route-desc').value = '';
+            document.getElementById('route-point-count').innerText = `지점: 0개`;
+        }
+
+        // --- STREAMING_CHUNK: Saving custom course registration ---
+        function saveNewRoute() {
+            const title = document.getElementById('new-route-title').value.trim();
+            const desc = document.getElementById('new-route-desc').value.trim();
+            const category = document.getElementById('new-route-category').value;
+            const dogsize = document.getElementById('new-route-dogsize').value;
+
+            if (!title) {
+                showToast('코스 이름을 지정해주세요!');
+                return;
+            }
+            if (!desc) {
+                showToast('코스 설명을 적어주세요!');
+                return;
+            }
+            if (drawnPoints.length < 2) {
+                showToast('지도상에 경로를 최소 2개 지점 이상 클릭해 주세요!');
+                return;
+            }
+
+            // Estimate walk distance in km
+            let calculatedDistance = 0;
+            for (let i = 0; i < drawnPoints.length - 1; i++) {
+                calculatedDistance += drawnPoints[i].distanceTo(drawnPoints[i+1]);
+            }
+            calculatedDistance = parseFloat((calculatedDistance / 1000).toFixed(2)); // convert to km
+
+            // Estimate walk duration (Assume 4km/h = 15 mins per km)
+            let calculatedDuration = Math.ceil(calculatedDistance * 15);
+            if (calculatedDuration < 5) calculatedDuration = 5;
+
+            // Serialize points for mock saving
+            const convertedPoints = drawnPoints.map(p => [p.lat, p.lng]);
+
+            const newRoute = {
+                id: 'course-custom-' + Date.now(),
+                title: title,
+                desc: desc,
+                category: category,
+                dogsize: dogsize,
+                distance: calculatedDistance || 0.5,
+                duration: calculatedDuration || 10,
+                rating: 5.0,
+                points: convertedPoints,
+                amenities: [...addedAmenities],
+                reviews: []
+            };
+
+            routes.unshift(newRoute);
+            showToast('🎉 축하합니다! 새로운 댕댕 산책로가 성공적으로 등록되었습니다.');
+
+            // Auto navigate to Explorer Tab
+            switchTab('explore');
+            renderCourses();
+        }
+
+        // --- STREAMING_CHUNK: Detail overlay panel functionalities ---
+        let currentModalRoute = null;
+
+        function openCourseDetail(routeId) {
+            const route = routes.find(r => r.id === routeId);
+            if (!route) return;
+
+            currentModalRoute = route;
+            document.getElementById('detail-title').innerText = route.title;
+            document.getElementById('detail-desc').innerText = route.desc;
+            document.getElementById('detail-time').innerText = `약 ${route.duration}분`;
+            document.getElementById('detail-dist').innerText = `${route.distance} km`;
+            document.getElementById('detail-stars').innerText = `★ ${route.rating.toFixed(1)}`;
+
+            let catLabel = '🌳 공원/숲길';
+            if (route.category === 'river') catLabel = '🌊 강변/호수';
+            if (route.category === 'city') catLabel = '🌆 도심/골목';
+            document.getElementById('detail-category').innerText = catLabel;
+
+            let dogLabel = '모든견종 가능';
+            if (route.dogsize === 'small') dogLabel = '소형견 추천';
+            if (route.dogsize === 'large') dogLabel = '대형견 환영';
+            document.getElementById('detail-dogsize').innerText = dogLabel;
+
+            // Render Reviews list
+            renderCommentsList(route);
+
+            // Focus on Map path
+            if (route.points.length > 0) {
+                map.fitBounds(route.points, { padding: [50, 50] });
+            }
+
+            document.getElementById('course-detail-modal').classList.remove('hidden');
+        }
+
+        function closeCourseDetail() {
+            document.getElementById('course-detail-modal').classList.add('hidden');
+            currentModalRoute = null;
+        }
+
+        function renderCommentsList(route) {
+            const listContainer = document.getElementById('detail-reviews-list');
+            listContainer.innerHTML = '';
+
+            if (!route.reviews || route.reviews.length === 0) {
+                listContainer.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">아직 작성된 후기가 없습니다. 첫 후기를 남겨주세요!</p>`;
+                return;
+            }
+
+            route.reviews.forEach(rev => {
+                let starsString = '★'.repeat(rev.stars) + '☆'.repeat(5 - rev.stars);
+                const item = document.createElement('div');
+                item.className = "bg-slate-50 border border-slate-100 p-2.5 rounded-xl text-xs space-y-1";
+                item.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-700">${rev.author}</span>
+                        <span class="text-amber-500 font-bold">${starsString}</span>
+                    </div>
+                    <p class="text-slate-600">${rev.comment}</p>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function setReviewStars(num) {
+            reviewStarRating = num;
+            const stars = document.querySelectorAll('.star-btn');
+            stars.forEach((star, idx) => {
+                if (idx < num) {
+                    star.className = "star-btn text-amber-400";
+                } else {
+                    star.className = "star-btn text-slate-300";
+                }
+            });
+        }
+
+        function submitReview() {
+            if (!currentModalRoute) return;
+            const commentVal = document.getElementById('review-comment').value.trim();
+
+            if (!commentVal) {
+                showToast('후기 내용을 작성해주세요!');
+                return;
+            }
+
+            const newRev = {
+                author: '산책대장님 (나)',
+                stars: reviewStarRating,
+                comment: commentVal
+            };
+
+            currentModalRoute.reviews.unshift(newRev);
+
+            // Re-calculate average rating for that course
+            const totalStars = currentModalRoute.reviews.reduce((acc, curr) => acc + curr.stars, 0);
+            currentModalRoute.rating = totalStars / currentModalRoute.reviews.length;
+
+            document.getElementById('review-comment').value = '';
+            setReviewStars(5);
+            renderCommentsList(currentModalRoute);
+            renderCourses(); // refresh explore cards
+            showToast('소중한 후기가 안전하게 등록되었습니다!');
+        }
+
+        // --- STREAMING_CHUNK: Realtime Walk mode & Companion simulation ---
+        function startWalkingThisCourse() {
+            if (!currentModalRoute) return;
+            
+            // Set active companion route reference
+            activeCompanionRoute = currentModalRoute;
+            closeCourseDetail();
+            switchTab('companion');
+            
+            // Show Simulator console specifically for this loaded route
+            document.getElementById('sim-control-box').classList.remove('hidden');
+            showToast(`[${activeCompanionRoute.title}] 코스가 실시간 로거에 세팅되었습니다. 산책로에서 산책을 출발해 볼까요?`);
+        }
+
+        function startWalkSession() {
+            // Guard
+            if (walkTimerInterval) return;
+
+            showToast('산책 기록이 시작되었습니다! 즐거운 여정을 함께합니다.');
+            
+            // Enable Logging buttons
+            document.getElementById('btn-trace-pee').removeAttribute('disabled');
+            document.getElementById('btn-trace-poop').removeAttribute('disabled');
+            document.getElementById('btn-trace-sniff').removeAttribute('disabled');
+            
+            document.getElementById('btn-walk-start').setAttribute('disabled', 'true');
+            document.getElementById('btn-walk-stop').removeAttribute('disabled');
+
+            // Reset trackers
+            walkSeconds = 0;
+            walkDistance = 0;
+            walkCalories = 0;
+            loggedTraces = [];
+            liveWalkPoints = [];
+
+            // Reset UI View
+            document.getElementById('companion-time').innerText = "00:00:00";
+            document.getElementById('companion-distance').innerText = "0.00 km";
+            document.getElementById('companion-calories').innerText = "0";
+
+            // Clean previous live markings on map
+            clearTemporaryLayers();
+
+            // Run clock interval
+            walkTimerInterval = setInterval(() => {
+                walkSeconds++;
+                updateCompanionTimerUI();
+            }, 1000);
+
+            // Draw current path starting point marker
+            if (activeCompanionRoute && activeCompanionRoute.points.length > 0) {
+                // Focus camera to starting point
+                map.setView(activeCompanionRoute.points[0], 17);
+                
+                // Track start coordinates
+                const p = activeCompanionRoute.points[0];
+                liveWalkPoints.push(L.latLng(p[0], p[1]));
+
+                // Initial path
+                liveWalkPolyline = L.polyline(liveWalkPoints, {
+                    color: '#eab91c',
+                    weight: 8,
+                    opacity: 0.9,
+                    lineCap: 'round'
+                }).addTo(map);
+                tempLayers.push(liveWalkPolyline);
+            } else {
+                // Default current map center as starter if no pre-selected course
+                const center = map.getCenter();
+                liveWalkPoints.push(center);
+                liveWalkPolyline = L.polyline(liveWalkPoints, {
+                    color: '#eab91c',
+                    weight: 8,
+                    opacity: 0.9,
+                    lineCap: 'round'
+                }).addTo(map);
+                tempLayers.push(liveWalkPolyline);
+            }
+        }
+
+        function updateCompanionTimerUI() {
+            const hrs = String(Math.floor(walkSeconds / 3600)).padStart(2, '0');
+            const mins = String(Math.floor((walkSeconds % 3600) / 60)).padStart(2, '0');
+            const secs = String(walkSeconds % 60).padStart(2, '0');
+            document.getElementById('companion-time').innerText = `${hrs}:${mins}:${secs}`;
+
+            // Distance addition simulator incrementally if simulating
+            if (!isSimulating) {
+                // Slowly random passive walk simulated drift every 15 secs
+                if (walkSeconds % 15 === 0) {
+                    addPassiveWalkMeter();
+                }
+            }
+        }
+
+        function addPassiveWalkMeter() {
+            if (liveWalkPoints.length === 0) return;
+            const lastPt = liveWalkPoints[liveWalkPoints.length - 1];
+            // slight drift latlng
+            const driftLat = lastPt.lat + (Math.random() - 0.5) * 0.0003;
+            const driftLng = lastPt.lng + (Math.random() - 0.5) * 0.0003;
+            const nextPt = L.latLng(driftLat, driftLng);
+            
+            recordNewPosition(nextPt);
+        }
+
+        function recordNewPosition(nextPt) {
+            const lastPt = liveWalkPoints[liveWalkPoints.length - 1];
+            const segmentDist = lastPt.distanceTo(nextPt); // meters
+
+            liveWalkPoints.push(nextPt);
+            
+            // Re-draw Companion tracker
+            if (liveWalkPolyline) {
+                liveWalkPolyline.setLatLngs(liveWalkPoints);
+            }
+
+            // Calculate overall Distance
+            walkDistance += segmentDist / 1000; // to km
+            document.getElementById('companion-distance').innerText = `${walkDistance.toFixed(2)} km`;
+
+            // Calorie estimation: 1km is ~70 kcal (Dog walking scale)
+            walkCalories = Math.round(walkDistance * 75);
+            document.getElementById('companion-calories').innerText = walkCalories;
+
+            // Soft-recenter camera
+            map.panTo(nextPt);
+        }
+
+        // --- STREAMING_CHUNK: Traces & Moving simulation handler ---
+        function logTrace(type) {
+            if (liveWalkPoints.length === 0) return;
+            const currentPosition = liveWalkPoints[liveWalkPoints.length - 1];
+
+            let typeEmoji = '📍';
+            let label = '';
+            switch(type) {
+                case 'pee': typeEmoji = '💦'; label = '마킹(소변)을 완료했습니다.'; break;
+                case 'poop': typeEmoji = '💩'; label = '똥츄로 예쁘게 배변을 수거했습니다!'; break;
+                case 'sniff': typeEmoji = '👃'; label = '댕댕이가 폭풍 노즈워크를 즐깁니다.'; break;
+            }
+
+            // Render Trace icon on Map
+            const traceIcon = L.divIcon({
+                html: `<div class="bg-white rounded-full w-8 h-8 flex items-center justify-center shadow-lg border-2 border-amber-300 text-lg pulse-paws">${typeEmoji}</div>`,
+                className: 'custom-div-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            const traceMarker = L.marker(currentPosition, { icon: traceIcon }).addTo(map);
+            tempLayers.push(traceMarker);
+
+            loggedTraces.push({
+                type: type,
+                lat: currentPosition.lat,
+                lng: currentPosition.lng
+            });
+
+            showToast(`🐾 [흔적 기록] ${label}`);
+        }
+
+        function startSimulateMovement() {
+            if (!activeCompanionRoute || !walkTimerInterval) {
+                showToast('지정된 산책로가 없거나 산책 시작하기가 활성화되어 있지 않습니다!');
+                return;
+            }
+
+            if (isSimulating) {
+                // Pause
+                clearInterval(simulationInterval);
+                isSimulating = false;
+                document.getElementById('btn-sim-move').innerHTML = `<i class="fa-solid fa-play"></i> 시뮬레이션 이동 시작`;
+                showToast('시뮬레이션 일시 정지');
+                return;
+            }
+
+            isSimulating = true;
+            simulationStep = 0;
+            document.getElementById('btn-sim-move').innerHTML = `<i class="fa-solid fa-pause"></i> 시뮬레이션 일시 정지`;
+            showToast('산책로 가상 이동 시뮬레이션이 동작 중입니다.');
+
+            simulationInterval = setInterval(() => {
+                if (!activeCompanionRoute || simulationStep >= activeCompanionRoute.points.length) {
+                    clearInterval(simulationInterval);
+                    isSimulating = false;
+                    document.getElementById('btn-sim-move').innerHTML = `<i class="fa-solid fa-play"></i> 시뮬레이션 이동 시작`;
+                    showToast('산책 경로 시뮬레이션을 모두 완주했습니다!');
+                    return;
+                }
+
+                const targetCoords = activeCompanionRoute.points[simulationStep];
+                const targetLatLng = L.latLng(targetCoords[0], targetCoords[1]);
+                
+                recordNewPosition(targetLatLng);
+                simulationStep++;
+            }, 1800);
+        }
+
+        function stopWalkSession() {
+            if (!walkTimerInterval) return;
+
+            // Stop timer clocks
+            clearInterval(walkTimerInterval);
+            walkTimerInterval = null;
+
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+                simulationInterval = null;
+            }
+            isSimulating = false;
+
+            // Reset interaction controllers
+            document.getElementById('btn-trace-pee').setAttribute('disabled', 'true');
+            document.getElementById('btn-trace-poop').setAttribute('disabled', 'true');
+            document.getElementById('btn-trace-sniff').setAttribute('disabled', 'true');
+            
+            document.getElementById('btn-walk-start').removeAttribute('disabled');
+            document.getElementById('btn-walk-stop').setAttribute('disabled', 'true');
+            document.getElementById('btn-sim-move').innerHTML = `<i class="fa-solid fa-play"></i> 시뮬레이션 이동 시작`;
+
+            // Calculate duration strings
+            const hrs = Math.floor(walkSeconds / 3600);
+            const mins = Math.floor((walkSeconds % 3600) / 60);
+            const secs = walkSeconds % 60;
+            let durationStr = '';
+            if (hrs > 0) durationStr += `${hrs}시간 `;
+            if (mins > 0 || hrs > 0) durationStr += `${mins}분 `;
+            durationStr += `${secs}초`;
+
+            // Extract urine/poop trace count
+            const peeCount = loggedTraces.filter(t => t.type === 'pee').length;
+            const poopCount = loggedTraces.filter(t => t.type === 'poop').length;
+
+            const newLog = {
+                date: new Date().toISOString().split('T')[0],
+                courseName: activeCompanionRoute ? activeCompanionRoute.title : '자유로운 동네 한바퀴 산책 코스',
+                duration: durationStr,
+                distance: `${walkDistance.toFixed(2)} km`,
+                calories: walkCalories,
+                peeps: peeCount,
+                poops: poopCount
+            };
+
+            myLogs.unshift(newLog);
+            renderMyLogs();
+
+            // Notify Complete
+            showToast(`🎉 고생하셨습니다! 산책 기록이 안전하게 저장되었습니다: ${newLog.distance}`);
+            
+            // Switch back to My Logs tab
+            switchTab('my-logs');
+            activeCompanionRoute = null;
+        }
+
+        // --- STREAMING_CHUNK: History Log renderers & Toast modal handlers ---
+        function renderMyLogs() {
+            const container = document.getElementById('my-logs-container');
+            container.innerHTML = '';
+
+            if (myLogs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400">
+                        <i class="fa-solid fa-scroll text-3xl mb-2"></i>
+                        <p class="text-sm">저장된 산책 기록이 없습니다.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            myLogs.forEach(log => {
+                const logCard = document.createElement('div');
+                logCard.className = "bg-white border border-slate-150 p-4 rounded-2xl shadow-sm space-y-2.5 relative overflow-hidden";
+                logCard.innerHTML = `
+                    <div class="absolute right-0 top-0 bg-brand-50 text-brand-700 font-bold text-[10px] px-2.5 py-1 rounded-bl-xl border-l border-b border-brand-100">${log.date}</div>
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base leading-tight pr-14">${log.courseName}</h3>
+                    
+                    <div class="grid grid-cols-2 gap-2 pt-1 text-slate-600">
+                        <div class="flex items-center gap-1.5 text-xs font-semibold">
+                            <i class="fa-regular fa-clock text-slate-400 w-4"></i>
+                            <span>산책 시간: ${log.duration}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold">
+                            <i class="fa-solid fa-person-walking text-slate-400 w-4"></i>
+                            <span>산책 거리: ${log.distance}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold">
+                            <i class="fa-solid fa-fire text-slate-400 w-4"></i>
+                            <span>소모 칼로리: ${log.calories} kcal</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs font-semibold">
+                            <i class="fa-solid fa-paw text-slate-400 w-4"></i>
+                            <span>흔적: 💦 마킹 ${log.peeps}회 | 💩 배변 ${log.poops}회</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(logCard);
+            });
+        }
+
+        // Custom Notification Controller
+        let toastTimeout = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            
+            if (toastTimeout) clearTimeout(toastTimeout);
+
+            toastMsg.innerText = message;
+            toast.classList.remove('hidden');
+
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
